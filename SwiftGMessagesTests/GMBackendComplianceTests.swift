@@ -4,6 +4,7 @@ import LibGM
 import Testing
 @testable import SwiftGMessages
 
+@Suite(.serialized)
 @MainActor
 struct GMBackendComplianceTests {
     @Test
@@ -127,6 +128,40 @@ struct GMBackendComplianceTests {
     }
 
     @Test
+    func conversationFoldersMapToBackendFolders() {
+        #expect(GMAppModel.ConversationFolder.inbox.requestFolder == .inbox)
+        #expect(GMAppModel.ConversationFolder.archive.requestFolder == .archive)
+        #expect(GMAppModel.ConversationFolder.spam.requestFolder == .spamBlocked)
+    }
+
+    @Test
+    func contactRefreshLoadsAllAndFrequentContacts() async throws {
+        let store = try makeTempStore()
+        defer { try? FileManager.default.removeItem(at: store.directory) }
+
+        var alice = Conversations_Contact()
+        alice.name = "Alice"
+        alice.number.number = "+15550000001"
+
+        var bob = Conversations_Contact()
+        bob.name = "Bob"
+        bob.number.number = "+15550000002"
+
+        let mockClient = MockClient(isLoggedIn: true)
+        await mockClient.setContacts([bob, alice], top: [alice])
+        let model = GMAppModel(
+            store: store,
+            clientFactory: MockClientFactory(loadedClient: mockClient)
+        )
+
+        await model.start()
+
+        #expect(model.contacts.map(\.name) == ["Alice", "Bob"])
+        #expect(model.topContacts.map(\.name) == ["Alice"])
+        #expect(model.contactsStatusText == "2 contacts")
+    }
+
+    @Test
     func backgroundSyncRetriesOnceAfterUncleanExit() async throws {
         let store = try makeTempStore()
         defer { try? FileManager.default.removeItem(at: store.directory) }
@@ -174,7 +209,7 @@ final class MockClientFactory: GMClientFactoryProtocol {
     }
 }
 
-actor MockClient: GMClientProtocol {
+nonisolated final class MockClient: GMClientProtocol, @unchecked Sendable {
     enum ConnectBackgroundBehavior: Sendable {
         case succeed
         case uncleanExit
@@ -188,6 +223,8 @@ actor MockClient: GMClientProtocol {
     private var registerPushCalls = 0
     private var connectBackgroundCalls = 0
     private var connectBackgroundBehaviors: [ConnectBackgroundBehavior] = []
+    private var contacts: [Conversations_Contact] = []
+    private var topContacts: [Conversations_Contact] = []
 
     init(isLoggedIn: Bool, isConnected: Bool = true) {
         self.loggedIn = isLoggedIn
@@ -196,6 +233,11 @@ actor MockClient: GMClientProtocol {
 
     func setConnectBackgroundBehaviors(_ values: [ConnectBackgroundBehavior]) {
         connectBackgroundBehaviors = values
+    }
+
+    func setContacts(_ values: [Conversations_Contact], top: [Conversations_Contact]) {
+        contacts = values
+        topContacts = top
     }
 
     func reconnectCallCount() -> Int { reconnectCalls }
@@ -253,6 +295,10 @@ actor MockClient: GMClientProtocol {
     ) async throws -> Client_ListConversationsResponse {
         Client_ListConversationsResponse()
     }
+
+    func listContacts() async throws -> [Conversations_Contact] { contacts }
+
+    func listTopContacts() async throws -> [Conversations_Contact] { topContacts }
 
     func fetchMessages(
         conversationID: String,

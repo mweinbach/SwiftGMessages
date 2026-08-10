@@ -46,3 +46,44 @@ private struct LoadingView: View {
         .padding()
     }
 }
+
+#Preview("App — Loading", traits: .fixedLayout(width: 980, height: 640)) {
+    GMPreviewHost(model: GMPreviewData.loadingModel()) {
+        ContentView()
+    }
+}
+
+#Preview("App — Pairing", traits: .fixedLayout(width: 980, height: 640)) {
+    GMPreviewHost(model: GMPreviewData.pairingModel()) {
+        ContentView()
+    }
+}
+
+#Preview("App — Ready", traits: .fixedLayout(width: 1_180, height: 760)) {
+    GMPreviewHost(model: GMPreviewData.readyModel()) {
+        ContentView()
+    }
+}
+
+#if os(iOS)
+#Preview("iPhone — Loading") {
+    GMPreviewHost(model: GMPreviewData.loadingModel()) {
+        ContentView()
+    }
+    .frame(width: 393, height: 852)
+}
+
+#Preview("iPhone — Pairing") {
+    GMPreviewHost(model: GMPreviewData.pairingModel()) {
+        ContentView()
+    }
+    .frame(width: 393, height: 852)
+}
+
+#Preview("iPhone — Inbox") {
+    GMPreviewHost(model: GMPreviewData.readyModel(selectedConversationID: nil)) {
+        ContentView()
+    }
+    .frame(width: 393, height: 852)
+}
+#endif

@@ -11,7 +11,7 @@ import UniformTypeIdentifiers
 import AppKit
 #endif
 
-protocol GMClientProtocol: AnyObject {
+nonisolated protocol GMClientProtocol: AnyObject, Sendable {
     var isConnected: Bool { get async }
     var isLoggedIn: Bool { get async }
 
@@ -29,6 +29,9 @@ protocol GMClientProtocol: AnyObject {
         folder: Client_ListConversationsRequest.Folder,
         cursor: Client_Cursor?
     ) async throws -> Client_ListConversationsResponse
+
+    func listContacts() async throws -> [Conversations_Contact]
+    func listTopContacts() async throws -> [Conversations_Contact]
 
     func fetchMessages(
         conversationID: String,
@@ -110,6 +113,14 @@ actor GMLiveClient: GMClientProtocol {
         cursor: Client_Cursor?
     ) async throws -> Client_ListConversationsResponse {
         try await client.listConversationsPage(count: count, folder: folder, cursor: cursor)
+    }
+
+    func listContacts() async throws -> [Conversations_Contact] {
+        try await client.listContacts()
+    }
+
+    func listTopContacts() async throws -> [Conversations_Contact] {
+        try await client.listTopContacts()
     }
 
     func fetchMessages(
@@ -242,6 +253,30 @@ final class GMAppModel: ObservableObject {
         case ready
     }
 
+    enum ConversationFolder: String, CaseIterable, Identifiable, Sendable {
+        case inbox
+        case archive
+        case spam
+
+        var id: Self { self }
+
+        var title: String {
+            switch self {
+            case .inbox: "Inbox"
+            case .archive: "Archive"
+            case .spam: "Spam"
+            }
+        }
+
+        var requestFolder: Client_ListConversationsRequest.Folder {
+            switch self {
+            case .inbox: .inbox
+            case .archive: .archive
+            case .spam: .spamBlocked
+            }
+        }
+    }
+
     @Published var screen: Screen = .loading
 
     @Published var connectionStatusText: String = ""
@@ -252,9 +287,13 @@ final class GMAppModel: ObservableObject {
     @Published var pairingStatusText: String = ""
 
     // Main UI
+    @Published var conversationFolder: ConversationFolder = .inbox
     @Published var conversations: [Conversations_Conversation] = []
     @Published var selectedConversationID: String?
     @Published var messages: [Conversations_Message] = []
+    @Published var contacts: [Conversations_Contact] = []
+    @Published var topContacts: [Conversations_Contact] = []
+    @Published private(set) var contactsStatusText: String = ""
 
     @Published var typingIndicatorText: String?
     @Published var isSyncingAllMessages: Bool = false
@@ -508,6 +547,10 @@ final class GMAppModel: ObservableObject {
         messages = []
         messagesCursor = nil
         conversations = []
+        contacts = []
+        topContacts = []
+        contactsStatusText = ""
+        conversationFolder = .inbox
         selectedConversationID = nil
 
         if let client {
@@ -582,12 +625,55 @@ final class GMAppModel: ObservableObject {
         await runBackgroundSync(reason: "manual", userInitiated: true)
     }
 
+    func selectConversationFolder(_ folder: ConversationFolder) async {
+        guard conversationFolder != folder else { return }
+        conversationFolder = folder
+        selectedConversationID = nil
+        messages = []
+        messagesCursor = nil
+        await refreshConversations()
+    }
+
+    func refreshContacts() async {
+        guard let client else { return }
+        contactsStatusText = "Loading contacts..."
+        do {
+            async let allContacts = client.listContacts()
+            async let frequentContacts = client.listTopContacts()
+            let (loadedContacts, loadedTopContacts) = try await (allContacts, frequentContacts)
+            contacts = loadedContacts.sorted {
+                let lhs = $0.name.isEmpty ? $0.number.formattedNumber : $0.name
+                let rhs = $1.name.isEmpty ? $1.number.formattedNumber : $1.name
+                return lhs.localizedCaseInsensitiveCompare(rhs) == .orderedAscending
+            }
+            topContacts = loadedTopContacts
+            contactsStatusText = "\(contacts.count) contacts"
+            GMLog.info(.network, "Refreshed contacts count=\(contacts.count) top=\(topContacts.count)")
+        } catch {
+            if await handlePossibleSessionInvalidation(
+                error,
+                reason: "Session expired while loading contacts. Pair your phone again."
+            ) {
+                return
+            }
+            contactsStatusText = "Contacts unavailable"
+            GMLog.warn(.network, "Failed to refresh contacts: \(error.localizedDescription)")
+        }
+    }
+
     func refreshConversations() async {
         guard let client else { return }
         GMLog.debug(.network, "Refreshing conversations (network)")
         do {
-            conversations = try await fetchAllConversations(client: client, pageSize: 75, maxPages: 30)
-            await cache.saveConversations(conversations)
+            conversations = try await fetchAllConversations(
+                client: client,
+                folder: conversationFolder.requestFolder,
+                pageSize: 75,
+                maxPages: 30
+            )
+            if conversationFolder == .inbox {
+                await cache.saveConversations(conversations)
+            }
             if let first = conversations.first {
                 GMLog.info(.network, "Refreshed conversations count=\(conversations.count) sample.lastMessageTimestamp=\(describeTimestamp(first.lastMessageTimestamp))")
             } else {
@@ -1170,7 +1256,8 @@ final class GMAppModel: ObservableObject {
             let conv = resp.conversation
             GMLog.info(.network, "Created/loaded conversation conv=\(shortID(conv.conversationID))")
 
-            // Refresh list so the conversation appears with correct ordering/metadata.
+            // New and existing active threads belong in the inbox.
+            conversationFolder = .inbox
             await refreshConversations()
             selectedConversationID = conv.conversationID
             UserDefaults.standard.set(conv.conversationID, forKey: Self.lastSelectedConversationKey)
@@ -1450,6 +1537,7 @@ final class GMAppModel: ObservableObject {
         GMLog.info(.app, "Connected")
 
         await refreshConversations()
+        await refreshContacts()
         schedulePushRegistration(reason: "startup", force: false, debounceSeconds: 0.2)
         restartBackgroundSyncSchedulerIfNeeded()
     }
@@ -1497,6 +1585,7 @@ final class GMAppModel: ObservableObject {
                     self.reconnectAttempts = 0
                     GMLog.info(.app, "Reconnected")
                     await self.refreshConversations()
+                    await self.refreshContacts()
                     await self.registerPushIfNeeded(force: false, reason: "reconnect")
                     self.restartBackgroundSyncSchedulerIfNeeded()
                     return
@@ -1518,6 +1607,7 @@ final class GMAppModel: ObservableObject {
 
     private func fetchAllConversations(
         client: any GMClientProtocol,
+        folder: Client_ListConversationsRequest.Folder,
         pageSize: Int,
         maxPages: Int
     ) async throws -> [Conversations_Conversation] {
@@ -1528,7 +1618,7 @@ final class GMAppModel: ObservableObject {
         while page < maxPages {
             let response = try await client.listConversationsPage(
                 count: pageSize,
-                folder: .inbox,
+                folder: folder,
                 cursor: cursor
             )
             page += 1
@@ -1873,6 +1963,7 @@ final class GMAppModel: ObservableObject {
                 connectionStatusText = "Connected"
                 GMLog.info(.events, "Reconnect after pairing succeeded")
                 await refreshConversations()
+                await refreshContacts()
                 schedulePushRegistration(reason: "pair_success", force: false, debounceSeconds: 0.2)
                 restartBackgroundSyncSchedulerIfNeeded()
             } catch {

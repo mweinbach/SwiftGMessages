@@ -18,6 +18,22 @@ struct ConversationDetailView: View {
     private let bottomAnchorID = "gm-conversation-bottom-anchor"
     private let bottomComposerClearance: CGFloat = 52
 
+    private var messageSpacing: CGFloat {
+        #if os(iOS)
+        5
+        #else
+        12
+        #endif
+    }
+
+    private var transcriptHorizontalPadding: CGFloat {
+        #if os(iOS)
+        10
+        #else
+        14
+        #endif
+    }
+
     @State private var draftText: String = ""
     @State private var isPickingFile = false
     @State private var didInitialScrollConversationID: String?
@@ -50,20 +66,17 @@ struct ConversationDetailView: View {
                     ScrollViewReader { proxy in
                         GeometryReader { scrollGeometry in
                             ScrollView {
-                                LazyVStack(spacing: 12) {
-                                    HStack {
-                                        Button {
-                                            Task { await model.loadOlderMessages() }
-                                        } label: {
-                                            Text("Load Older Messages")
-                                        }
-                                        .buttonStyle(.borderless)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-
-                                        Spacer()
+                                LazyVStack(spacing: messageSpacing) {
+                                    Button {
+                                        Task { await model.loadOlderMessages() }
+                                    } label: {
+                                        Label("Load Earlier Messages", systemImage: "arrow.up")
                                     }
-                                    .padding(.top, 8)
+                                    .buttonStyle(.borderless)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 8)
 
                                     let isGroupChat = model.conversations.first(where: { $0.conversationID == conversationID })?.isGroupChat ?? false
                                     let lastOutgoingID = model.messages.last(where: { $0.hasSenderParticipant && $0.senderParticipant.isMe })?.messageID
@@ -89,7 +102,7 @@ struct ConversationDetailView: View {
                                         .frame(height: 1)
                                         .id(bottomAnchorID)
                                 }
-                                .padding(.horizontal, 14)
+                                .padding(.horizontal, transcriptHorizontalPadding)
                                 .padding(.bottom, 10)
                                 .frame(maxWidth: .infinity)
                                 .frame(minHeight: scrollGeometry.size.height, alignment: .bottom)
@@ -120,6 +133,9 @@ struct ConversationDetailView: View {
                 .padding(.bottom, 4)
             }
             .navigationTitle(conversationTitle(for: conversationID))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
             .onDisappear {
                 Task { await stopVoiceRecording(send: false) }
             }
@@ -162,12 +178,25 @@ struct ConversationDetailView: View {
                 }
             }
         } else {
-            VStack(spacing: 10) {
+            VStack(spacing: 12) {
+                Image(systemName: "bubble.left.and.bubble.right")
+                    .font(.system(size: 38, weight: .light))
+                    .foregroundStyle(.secondary)
+
                 Text("Select a conversation")
                     .font(.headline)
-                Text("Pair and sync to start messaging.")
+
+                #if os(iOS)
+                Text("Choose a conversation from Messages or start a new message.")
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                #else
+                Text("Choose a conversation from the sidebar or start a new message.")
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                #endif
             }
+            .padding(24)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
@@ -631,7 +660,7 @@ private struct InlineLinkPreview: View {
             ZStack(alignment: .topLeading) {
                 if let metadata {
                     LPLinkViewRepresentable(metadata: metadata)
-                        .frame(maxWidth: 320)
+                        .frame(width: 320, height: 160)
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 } else {
                     placeholder
@@ -1137,7 +1166,7 @@ private struct ConversationDetailPreviewHost: View {
 }
 
 #Preview("iOS - Conversation") {
-    ConversationDetailPreviewHost(model: ConversationDetailPreviewFactory.populatedModel())
+    ConversationDetailPreviewHost(model: GMPreviewData.readyModel())
         .frame(width: 393, height: 852)
 }
 
@@ -1147,7 +1176,7 @@ private struct ConversationDetailPreviewHost: View {
 }
 
 #Preview("iOS - Empty State") {
-    ConversationDetailPreviewHost(model: ConversationDetailPreviewFactory.emptySelectionModel())
+    ConversationDetailPreviewHost(model: GMPreviewData.emptyReadyModel())
         .frame(width: 393, height: 852)
 }
 

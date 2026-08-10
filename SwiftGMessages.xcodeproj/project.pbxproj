@@ -46,11 +46,6 @@
 			path = SwiftGMessagesTests;
 			sourceTree = "<group>";
 		};
-		1F3694CA2EE5383100189545 /* SwiftGMessagesUITests */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = SwiftGMessagesUITests;
-			sourceTree = "<group>";
-		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -84,7 +79,6 @@
 			children = (
 				1F3694B22EE5383000189545 /* SwiftGMessages */,
 				1F3694C02EE5383100189545 /* SwiftGMessagesTests */,
-				1F3694CA2EE5383100189545 /* SwiftGMessagesUITests */,
 				1F3694B12EE5383000189545 /* Products */,
 				1F2F55F22F38F008001217AD /* GMessages.icon */,
 			);
@@ -161,9 +155,6 @@
 			);
 			dependencies = (
 				1F3694C92EE5383100189545 /* PBXTargetDependency */,
-			);
-			fileSystemSynchronizedGroups = (
-				1F3694CA2EE5383100189545 /* SwiftGMessagesUITests */,
 			);
 			name = SwiftGMessagesUITests;
 			packageProductDependencies = (
@@ -419,10 +410,10 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
-					INFOPLIST_KEY_CFBundleDisplayName = GMessages;
-					INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-					INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-					INFOPLIST_KEY_NSMicrophoneUsageDescription = "Microphone access is required to record voice messages.";
+				INFOPLIST_KEY_CFBundleDisplayName = GMessages;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Microphone access is required to record voice messages.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -471,10 +462,10 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
-					INFOPLIST_KEY_CFBundleDisplayName = GMessages;
-					INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-					INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-					INFOPLIST_KEY_NSMicrophoneUsageDescription = "Microphone access is required to record voice messages.";
+				INFOPLIST_KEY_CFBundleDisplayName = GMessages;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Microphone access is required to record voice messages.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;

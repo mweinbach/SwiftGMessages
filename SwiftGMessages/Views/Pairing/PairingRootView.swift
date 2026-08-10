@@ -2,18 +2,23 @@ import SwiftUI
 
 #if os(macOS)
 import AppKit
+#elseif os(iOS)
+import UIKit
 #endif
 
 struct PairingRootView: View {
     @EnvironmentObject private var model: GMAppModel
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.openURL) private var openURL
 
     var body: some View {
         ZStack {
             IMStyle.chatBackground.ignoresSafeArea()
 
-            VStack(spacing: 18) {
-                VStack(spacing: 6) {
+            GeometryReader { proxy in
+                ScrollView {
+                    VStack(spacing: 18) {
+                        VStack(spacing: 6) {
                     Image(systemName: "message.fill")
                         .font(.system(size: 34, weight: .semibold))
                         .foregroundStyle(IMStyle.outgoingBubble)
@@ -28,24 +33,34 @@ struct PairingRootView: View {
                 Group {
                     if let url = model.pairingQRCodeURL, !url.isEmpty {
                         QRCodeView(text: url)
-                            .frame(width: 270, height: 270)
+                            .frame(width: qrCodeSize, height: qrCodeSize)
                             .padding(12)
                             .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                             .overlay {
                                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                                     .strokeBorder(.secondary.opacity(0.12))
                             }
+                            .accessibilityElement()
+                            .accessibilityLabel("Pairing QR code")
+                            .accessibilityHint("Scan this code with the Google Messages app on your phone.")
 
                         VStack(spacing: 10) {
-                            Text(url)
-                                .font(.system(.footnote, design: .monospaced))
-                                .textSelection(.enabled)
-                                .lineLimit(3)
+                            Label("Pairing link ready", systemImage: "checkmark.circle.fill")
+                                .foregroundStyle(.green)
 
-                            HStack(spacing: 10) {
-                                Button("Copy URL") { copyToClipboard(url) }
-                                Button("Open URL") {
-                                    if let u = URL(string: url) { openURL(u) }
+                            HStack(spacing: 12) {
+                                Button {
+                                    copyToClipboard(url)
+                                } label: {
+                                    Label("Copy Link", systemImage: "doc.on.doc")
+                                }
+
+                                Button {
+                                    if let pairingURL = URL(string: url) {
+                                        openURL(pairingURL)
+                                    }
+                                } label: {
+                                    Label("Open Link", systemImage: "arrow.up.forward.app")
                                 }
                             }
                         }
@@ -54,10 +69,17 @@ struct PairingRootView: View {
                         VStack(spacing: 12) {
                             Text("Not paired")
                                 .font(.headline)
+                            #if os(iOS)
+                            Text("Tap Start Pairing, then scan the QR code in the Google Messages app on your phone.")
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                                .frame(maxWidth: 560)
+                            #else
                             Text("Click Start Pairing, then scan the QR code in the Google Messages app on your phone.")
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
                                 .frame(maxWidth: 560)
+                            #endif
 
                             Button {
                                 Task { await model.startPairing() }
@@ -76,16 +98,46 @@ struct PairingRootView: View {
                     Text(model.pairingStatusText)
                         .foregroundStyle(.secondary)
                 }
+                    }
+                    .padding(horizontalSizeClass == .compact ? 16 : 28)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: proxy.size.height)
+                }
             }
-            .padding(28)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
-    private func copyToClipboard(_ s: String) {
+    private var qrCodeSize: CGFloat {
+        horizontalSizeClass == .compact ? 220 : 270
+    }
+
+    private func copyToClipboard(_ string: String) {
         #if os(macOS)
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(s, forType: .string)
+        NSPasteboard.general.setString(string, forType: .string)
+        #elseif os(iOS)
+        UIPasteboard.general.string = string
         #endif
     }
 }
+
+#Preview("Pairing — Welcome", traits: .fixedLayout(width: 900, height: 680)) {
+    GMPreviewHost(model: GMPreviewData.needsPairingModel()) {
+        PairingRootView()
+    }
+}
+
+#Preview("Pairing — QR Code", traits: .fixedLayout(width: 900, height: 760)) {
+    GMPreviewHost(model: GMPreviewData.pairingModel()) {
+        PairingRootView()
+    }
+}
+
+#if os(iOS)
+#Preview("iPhone — Pairing QR") {
+    GMPreviewHost(model: GMPreviewData.pairingModel()) {
+        PairingRootView()
+    }
+    .frame(width: 393, height: 852)
+}
+#endif

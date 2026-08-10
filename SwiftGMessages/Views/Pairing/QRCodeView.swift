@@ -30,3 +30,9 @@ struct QRCodeView: View {
     }
 }
 
+#Preview("QR Code", traits: .fixedLayout(width: 320, height: 320)) {
+    QRCodeView(text: GMPreviewData.sampleQRCodeURL)
+        .padding(20)
+        .background(.white)
+}
+

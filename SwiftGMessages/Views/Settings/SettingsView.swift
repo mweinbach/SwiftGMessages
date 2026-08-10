@@ -150,6 +150,16 @@ struct SettingsView: View {
 
             Section("Debug") {
                 LabeledContent("Connection") { Text(model.connectionStatusText.isEmpty ? "Unknown" : model.connectionStatusText) }
+                LabeledContent("Current folder") { Text(model.conversationFolder.title) }
+                LabeledContent("Conversations loaded") { Text("\(model.conversations.count)") }
+                LabeledContent("Contacts") { Text(model.contactsStatusText.isEmpty ? "Not loaded" : model.contactsStatusText) }
+
+                Button("Refresh Messages and Contacts") {
+                    Task {
+                        await model.refreshConversations()
+                        await model.refreshContacts()
+                    }
+                }
 
                 if let version = model.phoneSettings?.bugleVersion, !version.isEmpty {
                     LabeledContent("Bugle version") { Text(version) }
@@ -252,3 +262,21 @@ struct SettingsView: View {
         )
     }
 }
+
+#Preview("Settings", traits: .fixedLayout(width: 720, height: 760)) {
+    GMPreviewHost(model: GMPreviewData.readyModel()) {
+        SettingsView()
+    }
+}
+
+#if os(iOS)
+#Preview("iPhone — Settings") {
+    GMPreviewHost(model: GMPreviewData.readyModel()) {
+        NavigationStack {
+            SettingsView()
+                .navigationTitle("Settings")
+        }
+    }
+    .frame(width: 393, height: 852)
+}
+#endif
